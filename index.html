@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Điều Bất Ngờ...</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0a0a1a;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        /* Lớp phủ tối dần */
+        #darkness-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0);
+            z-index: 10;
+            pointer-events: none;
+            transition: background-color 5s linear; /* Tối dần trong 5 giây */
+        }
+
+        .candle-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 5;
+        }
+
+        /* Thân nến giữ nguyên không đổi */
+        .candle-body {
+            width: 35px; 
+            height: 140px;
+            background: linear-gradient(to right, #ff9999, #ffcccc, #cc6666);
+            border-radius: 6px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .wick { width: 4px; height: 15px; background-color: #333; }
+
+        /* Chỉ có ngọn lửa này biến mất */
+        .flame {
+            width: 24px; height: 40px;
+            background: radial-gradient(ellipse at bottom, #ffea00 30%, #ff5500 100%);
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            filter: drop-shadow(0 0 20px #ffaa00);
+            animation: flicker 0.1s infinite alternate;
+            transform-origin: bottom center;
+            transition: transform 5s linear, opacity 5s linear; /* Lửa tắt dần trong 5 giây */
+        }
+
+        @keyframes flicker {
+            0% { transform: scaleX(1) rotate(-1deg); }
+            100% { transform: scaleX(1.1) rotate(1deg); }
+        }
+
+        #hint {
+            position: absolute; bottom: 15%; color: #aaa;
+            font-size: 18px; text-align: center; width: 100%;
+            z-index: 6;
+            transition: opacity 0.5s;
+        }
+
+        /* Khung chứa pháo hoa hiệu ứng Canvas */
+        #fw-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: 100;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="darkness-overlay"></div>
+
+    <div class="candle-container">
+        <div id="candle-flame" class="flame"></div>
+        <div class="wick"></div>
+        <div class="candle-body"></div>
+    </div>
+
+    <div id="hint">Click để thổi nến...</div>
+
+    <!-- Canvas vẽ pháo hoa -->
+    <canvas id="fw-canvas"></canvas>
+
+    <!-- Âm thanh pháo hoa nổ chúc mừng -->
+    <audio id="firework-sound">
+        <source src="https://google.com" type="audio/ogg">
+        <source src="https://soundjay.com" type="audio/mpeg">
+    </audio>
+
+    <script>
+        const body = document.body;
+        const hint = document.getElementById('hint');
+        const overlay = document.getElementById('darkness-overlay');
+        const flame = document.getElementById('candle-flame');
+        const canvas = document.getElementById('fw-canvas');
+        const ctx = canvas.getContext('2d');
+        const fwSound = document.getElementById('firework-sound');
+
+        let started = false;
+
+        // Tự động điều chỉnh kích thước canvas pháo hoa
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        body.addEventListener('click', () => {
+            if (started) return;
+            started = true;
+
+            hint.style.opacity = '0';
+
+            // 1. Tắt MỖI lửa, giữ nguyên thân nến. Màn hình tối dần trong 5 giây.
+            overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.85)'; 
+            flame.style.transform = 'scale(0)';
+            flame.style.opacity = '0';
+
+            // 2. Chờ lửa tắt hẳn (5 giây) + đợi thêm đúng 2 giây nữa (Tổng cộng 7 giây) thì bắn pháo hoa
+            setTimeout(() => {
+                startFireworks();
+            }, 7000); 
+        });
+
+        // --- HỆ THỐNG XỬ LÝ PHÁO HOA LẤP LÁNH ---
+        let particles = [];
+        function startFireworks() {
+            canvas.style.display = 'block';
+            overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.4)'; // Làm sáng nền một chút để thấy pháo hoa rõ hơn
+            
+            // Phát âm thanh chúc mừng
+            fwSound.volume = 0.8;
+            fwSound.play().catch(e => console.log("Âm thanh sẵn sàng"));
+
+            // Tạo các loạt bắn liên tục
+            setInterval(() => {
+                createExplosion(Math.random() * canvas.width, Math.random() * (canvas.height * 0.6) + 100);
+            }, 600);
+
+            animate();
+        }
+
+        function createExplosion(x, y) {
+            const colors = ['#ff0055', '#00ffcc', '#ffcc00', '#ff00ff', '#00ff00', '#ffffff', '#0099ff'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            for (let i = 0; i < 60; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    angle: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 6 + 2,
+                    friction: 0.95,
+                    gravity: 0.12,
+                    alpha: 1,
+                    decay: Math.random() * 0.015 + 0.01,
+                    color: color
+                });
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.15)'; // Tạo hiệu ứng đuôi mờ cho pháo hoa
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.speed *= p.friction;
+                p.x += Math.cos(p.angle) * p.speed;
+                p.y += Math.sin(p.angle) * p.speed + p.gravity;
+                p.alpha -= p.decay;
+
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, Math.random() * 2 + 1.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(animate);
+        }
+    </script>
+</body>
+</html>
